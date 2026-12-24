@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getBookingByReservationCode } from '@/persistence/queries/bookingQueries';
-import { checkRateLimit } from '@/lib/auth/rateLimit';
+import { checkRateLimit, getClientIp } from '@/lib/auth/rateLimit';
 
 const LookupQuerySchema = z.object({
   code: z.string().regex(/^[A-Z0-9]{10}$/, 'Invalid reservation code format'),
@@ -11,12 +11,10 @@ const LookupQuerySchema = z.object({
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     // Rate limit by IP to prevent brute force attacks
-    const ip = request.headers.get('x-forwarded-for') ||
-               request.headers.get('x-real-ip') ||
-               'unknown';
+    const ip = getClientIp(request);
 
     // Max 10 lookup attempts per 15 minutes per IP
-    if (!checkRateLimit(ip, { maxAttempts: 10, windowMs: 15 * 60 * 1000 })) {
+    if (!checkRateLimit(`lookup:${ip}`, { maxAttempts: 10, windowMs: 15 * 60 * 1000 })) {
       return NextResponse.json(
         { error: 'Trop de tentatives. Veuillez réessayer dans 15 minutes.' },
         { status: 429 }

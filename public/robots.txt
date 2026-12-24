@@ -12,33 +12,21 @@ Disallow: /_next/
 # Sitemaps
 Sitemap: https://taxi-leblanc.fr/sitemap.xml
 
-# Search engine crawlers
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-# AI crawlers — explicitly allowed for GEO visibility
-User-agent: GPTBot
-Allow: /
-
-User-agent: Google-Extended
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
+# Googlebot, Bingbot et les robots d'IA (GPTBot, ClaudeBot, PerplexityBot, Google-Extended)
+# suivent le groupe « * » ci-dessus. Ne pas leur créer de groupe « Allow: / » dédié :
+# un groupe spécifique remplace le groupe « * » et rouvrirait /admin, /dashboard et /api/.
 
 # SEO tool crawlers — allowed for backlink analysis
 User-agent: AhrefsBot
-Allow: /
+Disallow: /dashboard
+Disallow: /api/
+Disallow: /admin
 Crawl-delay: 10
 
 User-agent: SemrushBot
-Allow: /
+Disallow: /dashboard
+Disallow: /api/
+Disallow: /admin
 Crawl-delay: 10
 
 # Block known bad bots

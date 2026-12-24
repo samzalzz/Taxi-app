@@ -20,7 +20,7 @@ export async function GET(__request: NextRequest, props: { params: Promise<{ id:
 
     const booking = await prisma.booking.findUnique({
       where: { id: params.id },
-      include: { cpamVoucher: true },
+      include: { cpamVoucher: true, driver: { select: { userId: true } } },
     });
 
     if (!booking?.cpamVoucher) {
@@ -31,7 +31,12 @@ export async function GET(__request: NextRequest, props: { params: Promise<{ id:
     }
 
     // Check authorization
-    if (booking.clientId !== session.userId && booking.driverId !== session.userId) {
+    // booking.driverId est l'id du modèle Driver, pas celui de l'utilisateur :
+    // on compare donc avec driver.userId. Les admins ont aussi accès.
+    const isClient = booking.clientId === session.userId;
+    const isDriver = booking.driver?.userId === session.userId;
+    const isAdmin = session.role === 'ADMIN';
+    if (!isClient && !isDriver && !isAdmin) {
       return NextResponse.json(
         { error: 'Forbidden' },
         { status: 403 }
@@ -46,6 +51,10 @@ export async function GET(__request: NextRequest, props: { params: Promise<{ id:
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Disposition': `inline; filename="bon-transport-${booking.cpamVoucher.voucherNumber}.html"`,
+        // Le bon contient des données de santé : jamais de cache partagé, aucun script.
+        'Cache-Control': 'private, no-store',
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
+        'X-Content-Type-Options': 'nosniff',
       },
     });
   } catch (error) {

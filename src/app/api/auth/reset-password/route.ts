@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { validateAndConsumeToken } from '@/persistence/queries/passwordResetQueries';
 import { changePassword } from '@/persistence/queries/userQueries';
+import { checkRateLimit, getClientIp } from '@/lib/auth/rateLimit';
 
 const ResetPasswordSchema = z.object({
   token: z.string().min(1, 'Token requis'),
@@ -16,6 +17,14 @@ const ResetPasswordSchema = z.object({
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
+    const ip = getClientIp(request);
+    if (!checkRateLimit(`reset:${ip}`, { maxAttempts: 10, windowMs: 15 * 60 * 1000 })) {
+      return NextResponse.json(
+        { error: 'Trop de tentatives. Veuillez réessayer dans 15 minutes.' },
+        { status: 429, headers: { 'Retry-After': '900' } }
+      );
+    }
+
     const body = await request.json();
     const { token, password } = ResetPasswordSchema.parse(body);
 

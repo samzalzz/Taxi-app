@@ -10,25 +10,10 @@ const SECURITY_HEADERS = {
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
 };
 
-export function middleware(request: NextRequest) {
-  const pathname = request.nextUrl.pathname;
-
-  // Skip middleware for auth routes and API
-  if (
-    pathname.startsWith('/api/') ||
-    pathname.startsWith('/connexion') ||
-    pathname.startsWith('/inscription') ||
-    pathname.startsWith('/_next') ||
-    pathname.startsWith('/favicon') ||
-    /\.(svg|png|jpg|jpeg|gif|webp)$/.test(pathname)
-  ) {
-    return NextResponse.next();
-  }
-
-  // For authenticated pages, let the layout handle auth via getSession()
-  // Middleware will pass through, and the layout redirect() will enforce auth
-  // This is more reliable than middleware trying to read cookies
-
+export function middleware(_request: NextRequest) {
+  // Les en-têtes de sécurité s'appliquent à toutes les réponses, API et pages
+  // de connexion comprises. L'authentification reste gérée par les layouts
+  // (getSession) et par chaque route d'API.
   const response = NextResponse.next();
 
   // Add security headers to response

@@ -1,6 +1,19 @@
 import { prisma } from '@/persistence/client';
 
 /**
+ * Échappe une valeur avant de l'insérer dans le HTML du bon : adresses, noms et
+ * références viennent de saisies utilisateur (sinon : XSS stocké).
+ */
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
  * Generate a unique voucher number in format: CPAM-YYYY-MM-XXXXXXXX
  */
 function generateVoucherNumber(): string {
@@ -130,7 +143,7 @@ export function generateVoucherPDF(voucher: any): string {
   </div>
 
   <div class="section">
-    <div><span class="label">N° de Bon:</span> <span class="value">${voucher.voucherNumber}</span></div>
+    <div><span class="label">N° de Bon:</span> <span class="value">${escapeHtml(voucher.voucherNumber)}</span></div>
     <div><span class="label">Date du transport:</span> <span class="value">${date}</span></div>
   </div>
 
@@ -144,8 +157,8 @@ export function generateVoucherPDF(voucher: any): string {
         <th>Prix</th>
       </tr>
       <tr>
-        <td>${voucher.pickupAddress}</td>
-        <td>${voucher.dropoffAddress}</td>
+        <td>${escapeHtml(voucher.pickupAddress)}</td>
+        <td>${escapeHtml(voucher.dropoffAddress)}</td>
         <td>${voucher.distance.toFixed(1)} km</td>
         <td>${voucher.price.toFixed(2)} €</td>
       </tr>
@@ -154,25 +167,25 @@ export function generateVoucherPDF(voucher: any): string {
 
   <div class="section">
     <h3>Véhicule et Chauffeur</h3>
-    <div><span class="label">Chauffeur:</span> <span class="value">${voucher.driverName}</span></div>
-    <div><span class="label">Immatriculation:</span> <span class="value">${voucher.vehiclePlate}</span></div>
+    <div><span class="label">Chauffeur:</span> <span class="value">${escapeHtml(voucher.driverName)}</span></div>
+    <div><span class="label">Immatriculation:</span> <span class="value">${escapeHtml(voucher.vehiclePlate)}</span></div>
   </div>
 
   <div class="section">
     <h3>Référence Médicale</h3>
     ${
       voucher.prescriptionRef
-        ? `<div><span class="label">Référence Ordonnance:</span> <span class="value">${voucher.prescriptionRef}</span></div>`
+        ? `<div><span class="label">Référence Ordonnance:</span> <span class="value">${escapeHtml(voucher.prescriptionRef)}</span></div>`
         : ''
     }
     ${
       voucher.patientName
-        ? `<div><span class="label">Patient:</span> <span class="value">${voucher.patientName}</span></div>`
+        ? `<div><span class="label">Patient:</span> <span class="value">${escapeHtml(voucher.patientName)}</span></div>`
         : ''
     }
     ${
       voucher.cpamOrganism
-        ? `<div><span class="label">Organisme CPAM:</span> <span class="value">${voucher.cpamOrganism}</span></div>`
+        ? `<div><span class="label">Organisme CPAM:</span> <span class="value">${escapeHtml(voucher.cpamOrganism)}</span></div>`
         : ''
     }
   </div>
