@@ -79,6 +79,7 @@ temp/
 
 # Markdown files (documentation - local only)
 *.md
+!README.md
 
 # Lock files (optional - uncomment to commit lockfile)
 # package-lock.json
