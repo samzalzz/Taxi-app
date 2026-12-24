@@ -10,6 +10,19 @@ interface RateLimitRecord {
 
 const rateLimitMap = new Map<string, RateLimitRecord>();
 
+/**
+ * Adresse IP du client derrière le reverse proxy.
+ * `x-forwarded-for` peut contenir une liste « client, proxy1, proxy2 » : on ne garde
+ * que la première valeur, sinon chaque variante de la liste aurait son propre compteur.
+ * À utiliser avec un préfixe par route (`login:${ip}`) pour que les compteurs des
+ * différentes routes ne se mélangent pas.
+ */
+export function getClientIp(request: Request): string {
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) return forwarded.split(',')[0].trim();
+  return request.headers.get('x-real-ip') || 'unknown';
+}
+
 export interface RateLimitConfig {
   maxAttempts: number;
   windowMs: number; // Time window in milliseconds

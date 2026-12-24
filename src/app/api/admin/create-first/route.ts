@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import crypto from 'crypto';
 import { createUser } from '@/persistence/queries/userQueries';
+import { prisma } from '@/persistence/client';
+import { checkRateLimit, getClientIp } from '@/lib/auth/rateLimit';
 
 const CreateAdminSchema = z.object({
   email: z.string().email('Email invalide'),
@@ -16,6 +19,15 @@ const CreateAdminSchema = z.object({
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
+    // Le secret ne doit pas pouvoir être deviné par essais successifs.
+    const ip = getClientIp(request);
+    if (!checkRateLimit(`create-first:${ip}`, { maxAttempts: 5, windowMs: 15 * 60 * 1000 })) {
+      return NextResponse.json(
+        { error: 'Trop de tentatives. Veuillez réessayer dans 15 minutes.' },
+        { status: 429, headers: { 'Retry-After': '900' } }
+      );
+    }
+
     // Get admin secret from environment
     const ADMIN_SECRET = process.env.ADMIN_SECRET;
     if (!ADMIN_SECRET) {
@@ -29,10 +41,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const { email, name, password, adminSecret } = CreateAdminSchema.parse(body);
 
     // Verify admin secret
-    if (adminSecret !== ADMIN_SECRET) {
+    // Comparaison en temps constant (les empreintes ont toujours la même longueur).
+    const digest = (value: string) => crypto.createHash('sha256').update(value).digest();
+    if (!crypto.timingSafeEqual(digest(adminSecret), digest(ADMIN_SECRET))) {
       return NextResponse.json(
         { error: 'Invalid admin secret' },
         { status: 403 }
+      );
+    }
+
+    // Cette route ne sert qu'à l'amorçage : dès qu'un admin existe, elle se ferme.
+    // Les admins suivants se créent depuis /admin/utilisateurs.
+    const existingAdmins = await prisma.user.count({ where: { role: 'ADMIN' } });
+    if (existingAdmins > 0) {
+      return NextResponse.json(
+        { error: 'Un administrateur existe déjà. Utilisez la gestion des utilisateurs.' },
+        { status: 409 }
       );
     }
 
@@ -69,9 +93,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     console.error('Create admin error:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Failed to create admin';
     return NextResponse.json(
-      { error: errorMessage },
+      { error: 'Failed to create admin' },
       { status: 500 }
     );
   }

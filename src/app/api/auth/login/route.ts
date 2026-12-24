@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getUserByEmail, verifyPassword } from '@/persistence/queries/userQueries';
 import { signToken } from '@/lib/auth/jwt';
-import { checkRateLimit } from '@/lib/auth/rateLimit';
+import { checkRateLimit, getClientIp } from '@/lib/auth/rateLimit';
 import { logApiCall } from '@/lib/api/logApiCall';
 
 const LoginSchema = z.object({
@@ -16,13 +16,11 @@ export async function POST(request: NextRequest) {
     logApiCall('/api/auth/login', 'POST');
 
     // Get client IP for rate limiting
-    const ip = request.headers.get('x-forwarded-for') ||
-               request.headers.get('x-real-ip') ||
-               'unknown';
+    const ip = getClientIp(request);
 
     // Check rate limit (max 20 attempts per 15 minutes in dev, 5 in production)
     const maxAttempts = process.env.NODE_ENV === 'production' ? 5 : 20;
-    if (!checkRateLimit(ip, { maxAttempts, windowMs: 15 * 60 * 1000 })) {
+    if (!checkRateLimit(`login:${ip}`, { maxAttempts, windowMs: 15 * 60 * 1000 })) {
       return NextResponse.json(
         {
           error: 'Trop de tentatives de connexion. Veuillez réessayer dans 15 minutes.'

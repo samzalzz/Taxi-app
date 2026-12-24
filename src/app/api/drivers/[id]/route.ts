@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/persistence/client';
+import { getSession } from '@/lib/auth/session';
 
 /**
  * GET /api/drivers/[id]
@@ -8,6 +9,9 @@ import { prisma } from '@/persistence/client';
 export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
+    // Le téléphone du chauffeur n'est renvoyé qu'aux utilisateurs connectés :
+    // cette route est publique et les identifiants sont énumérables.
+    const session = await getSession();
     const driver = await prisma.driver.findUnique({
       where: { id: params.id },
       select: {
@@ -17,7 +21,7 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
         user: {
           select: {
             name: true,
-            phone: true,
+            phone: Boolean(session),
           },
         },
         vehicle: {

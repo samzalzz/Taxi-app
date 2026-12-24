@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createUser, getUserByEmail } from '@/persistence/queries/userQueries';
 import { createDriver, createVehicle } from '@/persistence/queries/driverQueries';
 import { signToken } from '@/lib/auth/jwt';
+import { checkRateLimit, getClientIp } from '@/lib/auth/rateLimit';
 import { VehicleType } from '@/generated/prisma/client';
 
 const DriverSignupSchema = z.object({
@@ -29,6 +30,15 @@ const DriverSignupSchema = z.object({
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
+    // Même limite que l'inscription client : 10 tentatives par quart d'heure et par IP.
+    const ip = getClientIp(request);
+    if (!checkRateLimit(`driver-signup:${ip}`, { maxAttempts: 10, windowMs: 15 * 60 * 1000 })) {
+      return NextResponse.json(
+        { error: "Trop de tentatives d'inscription. Veuillez réessayer dans 15 minutes." },
+        { status: 429, headers: { 'Retry-After': '900' } }
+      );
+    }
+
     const body = await request.json();
     const validated = DriverSignupSchema.parse(body);
 
@@ -96,7 +106,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
 
     // Set cookie (only secure flag if accessing via HTTPS)
-    const isHttps = request.headers.get('x-forwarded-for-proto') === 'https' ||
+    const isHttps = request.headers.get('x-forwarded-proto') === 'https' ||
                     request.url.startsWith('https://');
 
     response.cookies.set('auth-session', token, {

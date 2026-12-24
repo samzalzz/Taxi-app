@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { createUser, getUserByEmail } from '@/persistence/queries/userQueries';
 import { signToken } from '@/lib/auth/jwt';
 import { setSessionCookie } from '@/lib/auth/session';
-import { checkRateLimit } from '@/lib/auth/rateLimit';
+import { checkRateLimit, getClientIp } from '@/lib/auth/rateLimit';
 import { logApiCall } from '@/lib/api/logApiCall';
 
 const SignupSchema = z.object({
@@ -19,12 +19,10 @@ export async function POST(request: NextRequest) {
     logApiCall('/api/auth/signup', 'POST');
 
     // Get client IP for rate limiting
-    const ip = request.headers.get('x-forwarded-for') ||
-               request.headers.get('x-real-ip') ||
-               'unknown';
+    const ip = getClientIp(request);
 
     // Check rate limit (max 10 signup attempts per 15 minutes)
-    if (!checkRateLimit(ip, { maxAttempts: 10, windowMs: 15 * 60 * 1000 })) {
+    if (!checkRateLimit(`signup:${ip}`, { maxAttempts: 10, windowMs: 15 * 60 * 1000 })) {
       return NextResponse.json(
         {
           error: 'Trop de tentatives d\'inscription. Veuillez réessayer dans 15 minutes.'
